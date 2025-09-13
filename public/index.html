@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anime Stream</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: #fff; margin: 0; padding: 0; }
+    header { background: #222; padding: 10px; text-align: center; }
+    .anime-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 10px; }
+    .anime-card { background: #333; padding: 10px; border-radius: 8px; cursor: pointer; }
+    .anime-card img { max-width: 100%; border-radius: 5px; }
+    #player { margin: 20px; text-align: center; }
+    video { width: 100%; max-width: 800px; border: 2px solid #555; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Anime Stream</h1>
+    <input type="text" id="searchBox" placeholder="Search anime..." />
+    <button onclick="searchAnime()">Search</button>
+  </header>
+  <main>
+    <div id="animeContainer" class="anime-list"></div>
+    <div id="player"></div>
+  </main>
+  <script>
+    const API = "https://kitanime-api.vercel.app/v1";
+
+    async function fetchJSON(url){
+      const res = await fetch(url);
+      return res.json();
+    }
+
+    async function loadHome(){
+      const data = await fetchJSON(API + "/home");
+      const container = document.getElementById("animeContainer");
+      container.innerHTML = "";
+      data.data.ongoing.slice(0, 12).forEach(anime => {
+        const div = document.createElement("div");
+        div.className = "anime-card";
+        div.innerHTML = \`<img src="\${anime.thumbnail}" alt=""> <p>\${anime.title}</p>\`;
+        div.onclick = () => loadDetail(anime.slug);
+        container.appendChild(div);
+      });
+    }
+
+    async function loadDetail(slug){
+      const data = await fetchJSON(API + "/anime/" + slug);
+      const container = document.getElementById("animeContainer");
+      container.innerHTML = "<h2>" + data.data.title + "</h2>";
+      data.data.episodes.forEach(ep => {
+        const btn = document.createElement("button");
+        btn.textContent = "Episode " + ep.episode;
+        btn.onclick = () => playEpisode(ep.slug);
+        container.appendChild(btn);
+      });
+    }
+
+    async function playEpisode(epSlug){
+      const data = await fetchJSON(API + "/episode/" + epSlug);
+      const player = document.getElementById("player");
+      let stream = data.data.stream_url;
+      if (!stream && data.data.steramList && data.data.steramList["360p"]) {
+        stream = data.data.steramList["360p"];
+      }
+      if (stream){
+        const proxied = "/api/proxy?url=" + encodeURIComponent(stream);
+        player.innerHTML = \`<video controls src="\${proxied}"></video>\`;
+      } else {
+        player.innerHTML = "<p>Video tidak tersedia.</p>";
+      }
+    }
+
+    async function searchAnime(){
+      const q = document.getElementById("searchBox").value;
+      if (!q) return;
+      const data = await fetchJSON(API + "/search/" + encodeURIComponent(q));
+      const container = document.getElementById("animeContainer");
+      container.innerHTML = "";
+      data.data.forEach(anime => {
+        const div = document.createElement("div");
+        div.className = "anime-card";
+        div.innerHTML = \`<img src="\${anime.thumbnail}" alt=""> <p>\${anime.title}</p>\`;
+        div.onclick = () => loadDetail(anime.slug);
+        container.appendChild(div);
+      });
+    }
+
+    loadHome();
+  </script>
+</body>
+</html>
